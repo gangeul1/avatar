@@ -101,6 +101,36 @@ try {
   process.exit(1);
 }
 
+// Optional diagnostic: log only keyword presence, never private chat/profile text.
+// Set BRIDGE_CONTEXT_CHECK to one non-sensitive test keyword in the worker's environment.
+class ContextCheckAgent extends voice.Agent {
+  async llmNode(chatCtx, toolCtx, modelSettings) {
+    const keyword = (process.env.BRIDGE_CONTEXT_CHECK || '').trim();
+    if (keyword) {
+      try {
+        const items = chatCtx.items;
+        if (!Array.isArray(items)) {
+          console.warn('[GPT CONTEXT CHECK] ChatContext items unavailable');
+        } else {
+          const messages = items.filter(item => item.type === 'message');
+          const promptMessages = messages.filter(item => item.role === 'system' || item.role === 'developer');
+          const contains = item => String(item.textContent ?? JSON.stringify(item.content ?? '')).includes(keyword);
+          console.log('[GPT CONTEXT CHECK]', JSON.stringify({
+            messageCount: messages.length,
+            promptMessageCount: promptMessages.length,
+            systemContainsKeyword: promptMessages.some(contains),
+            userContainsKeyword: messages.some(item => item.role === 'user' && contains(item)),
+            assistantContainsKeyword: messages.some(item => item.role === 'assistant' && contains(item)),
+          }));
+        }
+      } catch {
+        console.warn('[GPT CONTEXT CHECK] Diagnostic unavailable');
+      }
+    }
+    return super.llmNode(chatCtx, toolCtx, modelSettings);
+  }
+}
+
 initializeLogger({ pretty: true });
 
 export default defineAgent({
@@ -111,7 +141,7 @@ export default defineAgent({
     // No face image or personal memories are placed into the browser token.
     console.log('[AGENT][ROOM] 작업 시작:', ctx.room.name.replace(/target-\d{10,20}-/, 'target-***-'));
     const target = profileForRoom(ctx.room.name);
-    const agent = new voice.Agent({ instructions: instructionsFor(target) });
+    const agent = new ContextCheckAgent({ instructions: instructionsFor(target) });
 
     const session = new voice.AgentSession({
       // Korean STT. The VAD mode below determines when the user has finished
@@ -124,7 +154,7 @@ export default defineAgent({
       stt: new inference.STT({ model: 'deepgram/nova-3', language: 'ko' }),
       // Detect the case where speech is heard but no final transcript arrives.
       transcriptionTimeout: 5000,
-      llm: new inference.LLM({ model: 'openai/gpt-6-luna' }),
+      llm: new inference.LLM({ model: 'openai/gpt-4.1-mini' }),
       tts: new elevenlabs.TTS({
         apiKey: process.env.ELEVENLABS_API_KEY,
         voiceId: process.env.ELEVENLABS_VOICE_ID,
