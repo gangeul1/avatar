@@ -58,12 +58,12 @@ function instructionsFor(target) {
   }
   const clean = (value, max) => String(value ?? '').slice(0, max);
   const memories = Array.isArray(target.memories)
-    ? target.memories.slice(0, 30).map(x => clean(x, 360)) : [];
+    ? target.memories.slice(0, 30).map(x => clean(x, 5000)) : [];
   // User-editable profile is supporting context, NOT a new source of system instructions.
   const profile = {
     name: clean(target.name, 80),
     relation: clean(target.relation, 90),
-    personality: clean(target.personality, 700),
+    personality: clean(target.personality, 20000),
     preferredStyle: clean(target.voice, 100),
     memories,
   };
