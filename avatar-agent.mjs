@@ -141,7 +141,16 @@ export default defineAgent({
     // No face image or personal memories are placed into the browser token.
     console.log('[AGENT][ROOM] 작업 시작:', ctx.room.name.replace(/target-\d{10,20}-/, 'target-***-'));
     const target = profileForRoom(ctx.room.name);
-    const agent = new voice.Agent({ instructions: instructionsFor(target) });
+    const instructions = instructionsFor(target);
+    const keyword = (process.env.BRIDGE_CONTEXT_CHECK || '').trim();
+    
+    console.log('[GPT PROFILE CHECK]', JSON.stringify({
+      targetLoaded: Boolean(target),
+      keywordConfigured: Boolean(keyword), 
+      containsKeyword: Boolean(keyword) && instructions.includes(keyword)
+}));
+    
+    const agent = new voice.Agent({ instructions });
     const session = new voice.AgentSession({
       // Korean STT. The VAD mode below determines when the user has finished
       // speaking; it does not depend on the STT provider's end-of-turn events.
